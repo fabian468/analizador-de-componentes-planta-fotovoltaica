@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analizador Solar - Trackers, DC BOX & Strings</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Consolas', 'Courier New', monospace;
+            background: #0d1117;
+            color: #00ff88;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 28px;
+            margin-bottom: 30px;
+            color: #00ff88;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+        }
+
+        .buttons-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            background: #1a1d24;
+            color: #00ff88;
+            border: 3px solid #00ff88;
+            padding: 15px 20px;
+            font-size: 15px;
+            font-family: 'Consolas', monospace;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        button:hover:not(:disabled) {
+            background: #00ff88;
+            color: #0d1117;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 255, 136, 0.3);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .progress-container {
+            display: none;
+            margin: 20px 0;
+            padding: 20px;
+            background: #1a1d24;
+            border: 2px solid #00ff88;
+            border-radius: 5px;
+        }
+
+        .progress-container.show {
+            display: block;
+        }
+
+        .progress-text {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 25px;
+            background: #0d1117;
+            border: 2px solid #00ff88;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #00ff88;
+            width: 0%;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+        }
+
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 16px;
+            font-weight: bold;
+            padding: 15px;
+            background: #1a1d24;
+            border: 2px solid #00ff88;
+            border-radius: 5px;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .results-container {
+            margin-top: 30px;
+            padding: 20px;
+            background: #1a1d24;
+            border: 2px solid #00ff88;
+            border-radius: 5px;
+            display: none;
+        }
+
+        .results-container.show {
+            display: block;
+        }
+
+        .results-container h2 {
+            color: #00ff88;
+            margin-bottom: 15px;
+        }
+
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .results-table th,
+        .results-table td {
+            border: 1px solid #00ff88;
+            padding: 10px;
+            text-align: left;
+        }
+
+        .results-table th {
+            background: #00ff88;
+            color: #0d1117;
+            font-weight: bold;
+        }
+
+        .results-table tr:hover {
+            background: rgba(0, 255, 136, 0.1);
+        }
+
+        .download-btn {
+            margin-top: 15px;
+            width: 100%;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+        }
+
+        .modal-content {
+            background: #1a1d24;
+            margin: 10% auto;
+            padding: 30px;
+            border: 3px solid #00ff88;
+            border-radius: 10px;
+            width: 80%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 20px;
+        }
+
+        .close {
+            color: #00ff88;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close:hover {
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">
+            <h1>⚡ ANALIZADOR DE FALLAS SOLAR ⚡</h1>
+        </div>
+
+        <div class="buttons-container">
+            <button onclick="selectMode('detectar_trackers')">Detectar Fallas Trackers</button>
+            <button onclick="selectMode('comparar_trackers')">Comparar Trackers</button>
+            <button onclick="selectMode('detectar_dcbox')">Detectar Fallas DC BOX</button>
+            <button onclick="selectMode('comparar_dcbox')">Comparar DC BOX</button>
+            <button onclick="selectMode('detectar_strings')">Detectar Fallas Strings</button>
+            <button onclick="selectMode('comparar_strings')">Comparar Strings</button>
+        </div>
+
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-text" id="progressText">Procesando...</div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+
+        <div class="status" id="status">Listo - Selecciona una opción</div>
+
+        <div class="results-container" id="resultsContainer">
+            <h2>Resultados</h2>
+            <div id="resultsContent"></div>
+            <button class="download-btn" onclick="downloadResults()">📥 Descargar Excel</button>
+        </div>
+    </div>
+
+    <input type="file" id="fileInput" class="file-input" multiple accept=".xlsx,.xls">
+    <input type="file" id="fileInputSingle" class="file-input" accept=".xlsx,.xls">
+
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h2 id="modalTitle">Mensaje</h2>
+            <p id="modalMessage"></p>
+            <button onclick="closeModal()" style="margin-top: 20px;">Aceptar</button>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = '';
+        let processedData = [];
+        let historicFile = null;
+
+        function selectMode(mode) {
+            currentMode = mode;
+            processedData = [];
+            historicFile = null;
+            hideResults();
+            updateStatus('Listo - Selecciona archivos');
+
+            if (mode.includes('comparar')) {
+                showModal('Seleccionar Archivos', 'Primero selecciona el archivo histórico');
+                const input = document.getElementById('fileInputSingle');
+                input.onchange = (e) => {
+                    historicFile = e.target.files[0];
+                    if (historicFile) {
+                        showModal('Archivo Histórico Cargado', 'Ahora selecciona el archivo nuevo');
+                        input.onchange = (e) => {
+                            const newFile = e.target.files[0];
+                            if (newFile) {
+                                processComparison(historicFile, newFile, mode);
+                            }
+                        };
+                        input.click();
+                    }
+                };
+                input.click();
+            } else {
+                const input = document.getElementById('fileInput');
+                input.onchange = (e) => {
+                    const files = Array.from(e.target.files);
+                    if (files.length > 0) {
+                        processFiles(files, mode);
+                    }
+                };
+                input.click();
+            }
+        }
+
+        async function processFiles(files, mode) {
+            showProgress();
+            updateStatus('Procesando archivos...');
+
+            try {
+                if (mode === 'detectar_trackers') {
+                    await detectarFallasTrackers(files);
+                } else if (mode === 'detectar_dcbox') {
+                    await detectarFallasDCBox(files);
+                } else if (mode === 'detectar_strings') {
+                    await detectarFallasStrings(files);
+                }
+            } catch (error) {
+                showModal('Error', 'Error procesando archivos: ' + error.message);
+                console.error(error);
+            }
+
+            hideProgress();
+            updateStatus('Proceso completado');
+        }
+
+        async function detectarFallasTrackers(files) {
+            const UMBRAL_PEGADO = 12;
+            const UMBRAL_OSC_BAJA = 60;
+            const MIN_VACIOS = 6;
+            const fallas = [];
+
+            for (let i = 0; i < files.length; i++) {
+                updateProgress((i / files.length) * 100, `Procesando ${i + 1}/${files.length}`);
+                
+                const file = files[i];
+                const pvNombre = file.name.replace(/\s*Tracker.*$/i, '').replace('.xlsx', '').replace('.xls', '');
+                
+                const data = await readExcelFile(file);
+                const df = parseExcelData(data);
+
+                for (const tracker in df.data) {
+                    const values = df.data[tracker];
+                    const numericValues = values.filter(v => !isNaN(v) && v !== null);
+                    const nullCount = values.filter(v => v === null || isNaN(v)).length;
+
+                    if (nullCount >= MIN_VACIOS) {
+                        fallas.push([pvNombre, tracker, 'Falla de comunicación']);
+                        continue;
+                    }
+
+                    if (numericValues.length === 0) continue;
+
+                    const min = Math.min(...numericValues);
+                    const max = Math.max(...numericValues);
+                    const rango = max - min;
+
+                    if (rango <= UMBRAL_PEGADO) {
+                        fallas.push([pvNombre, tracker, 'Tracker pegado']);
+                    } else if (rango < UMBRAL_OSC_BAJA) {
+                        fallas.push([pvNombre, tracker, 'Tracker oscilación baja']);
+                    }
+                }
+            }
+
+            updateProgress(100, 'Finalizado');
+
+            if (fallas.length === 0) {
+                showModal('Resultado', 'No se detectaron fallas en los archivos');
+                return;
+            }
+
+            processedData = {
+                headers: ['PV', 'Tracker', 'Falla detectada'],
+                rows: fallas
+            };
+
+            showResults(processedData);
+        }
+
+        async function detectarFallasDCBox(files) {
+            const fallas = [];
+
+            for (let i = 0; i < files.length; i++) {
+                updateProgress((i / files.length) * 100, `Procesando ${i + 1}/${files.length}`);
+                
+                const file = files[i];
+                const data = await readExcelFile(file);
+                const df = parseExcelData(data);
+
+                for (const dcbox in df.data) {
+                    const values = df.data[dcbox];
+                    const nullCount = values.filter(v => v === null || isNaN(v)).length;
+                    const zeroCount = values.filter(v => v === 0).length;
+
+                    const detectedFaults = [];
+
+                    if (nullCount >= 6) {
+                        detectedFaults.push('Falla de comunicación');
+                    }
+
+                    if (zeroCount > 12) {
+                        detectedFaults.push('Sin generación');
+                    } else if (zeroCount >= 7 && zeroCount <= 12) {
+                        detectedFaults.push('Generación intermitente');
+                    }
+
+                    if (detectedFaults.length > 0) {
+                        const pvName = extractPV(dcbox);
+                        const dcboxClean = extractDCBoxCode(dcbox);
+                        fallas.push([pvName || file.name, dcboxClean, detectedFaults.join(', '), 'No']);
+                    }
+                }
+            }
+
+            updateProgress(100, 'Finalizado');
+
+            if (fallas.length === 0) {
+                showModal('Resultado', 'No se detectaron fallas en los archivos');
+                return;
+            }
+
+            processedData = {
+                headers: ['PV', 'DC BOX', 'Fallas Detectadas', 'Parque Limitado'],
+                rows: fallas
+            };
+
+            showResults(processedData);
+        }
+
+        async function detectarFallasStrings(files) {
+            const fallas = [];
+
+            for (let i = 0; i < files.length; i++) {
+                updateProgress((i / files.length) * 100, `Procesando ${i + 1}/${files.length}`);
+                
+                const file = files[i];
+                const pvNombre = file.name.replace(/\s*String.*$/i, '').replace('.xlsx', '').replace('.xls', '');
+                const data = await readExcelFile(file);
+                const df = parseExcelData(data);
+
+                for (const string in df.data) {
+                    const values = df.data[string];
+                    const nullCount = values.filter(v => v === null || isNaN(v)).length;
+                    const lowGenCount = values.filter(v => v < 0.2).length;
+
+                    const detectedFaults = [];
+
+                    if (nullCount >= 6) {
+                        detectedFaults.push('Falla de comunicación');
+                    }
+
+                    if (lowGenCount > 12) {
+                        detectedFaults.push('Sin generación');
+                    } else if (lowGenCount >= 7 && lowGenCount <= 12) {
+                        detectedFaults.push('Generación intermitente');
+                    }
+
+                    if (detectedFaults.length > 0) {
+                        const stringClean = cleanString(string);
+                        fallas.push([pvNombre, stringClean, detectedFaults.join(' | '), 'No']);
+                    }
+                }
+            }
+
+            updateProgress(100, 'Finalizado');
+
+            if (fallas.length === 0) {
+                showModal('Resultado', 'No se detectaron fallas en los archivos');
+                return;
+            }
+
+            processedData = {
+                headers: ['PV', 'String', 'Fallas Detectadas', 'Limitación'],
+                rows: fallas
+            };
+
+            showResults(processedData);
+        }
+
+        async function processComparison(historicFile, newFile, mode) {
+            showProgress();
+            updateStatus('Comparando archivos...');
+
+            try {
+                updateProgress(20, 'Leyendo archivos...');
+                const historicData = await readExcelFile(historicFile);
+                const newData = await readExcelFile(newFile);
+
+                updateProgress(40, 'Procesando datos...');
+                const historicRows = XLSX.utils.sheet_to_json(historicData.Sheets[historicData.SheetNames[0]]);
+                const newRows = XLSX.utils.sheet_to_json(newData.Sheets[newData.SheetNames[0]]);
+
+                updateProgress(60, 'Comparando...');
+                
+                const historicSet = new Set();
+                historicRows.forEach(row => {
+                    const key = normalizeKey(row);
+                    if (key) historicSet.add(key);
+                });
+
+                const nuevasFallas = [];
+                newRows.forEach(row => {
+                    const key = normalizeKey(row);
+                    if (key && !historicSet.has(key)) {
+                        nuevasFallas.push(Object.values(row));
+                    }
+                });
+
+                updateProgress(100, 'Completado');
+
+                if (nuevasFallas.length === 0) {
+                    showModal('Resultado', 'No se encontraron nuevas fallas');
+                    hideProgress();
+                    return;
+                }
+
+                processedData = {
+                    headers: Object.keys(newRows[0]),
+                    rows: nuevasFallas
+                };
+
+                showResults(processedData);
+                hideProgress();
+            } catch (error) {
+                showModal('Error', 'Error en comparación: ' + error.message);
+                hideProgress();
+            }
+        }
+
+        function normalizeKey(row) {
+            const values = Object.values(row);
+            if (values.length < 2) return null;
+            return values.slice(0, 2).map(v => 
+                String(v).toLowerCase().trim().replace(/\s+/g, ' ')
+            ).join('|');
+        }
+
+        function readExcelFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        resolve(workbook);
+                    } catch (error) {
+                        reject(error);
+                    }
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function parseExcelData(workbook) {
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const json = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+            
+            const result = { data: {} };
+            if (json.length < 2) return result;
+
+            const headers = json[0];
+            for (let col = 1; col < headers.length; col++) {
+                const colName = headers[col];
+                if (!colName) continue;
+                
+                result.data[colName] = [];
+                for (let row = 1; row < json.length; row++) {
+                    const value = json[row][col];
+                    result.data[colName].push(value);
+                }
+            }
+
+            return result;
+        }
+
+        function extractPV(text) {
+            const match = text.match(/\[([^\[\]]+)\]/);
+            return match ? match[1] : null;
+        }
+
+        function extractDCBoxCode(text) {
+            const match = text.match(/DC Box\s+(.+?)\s+DC Box/i);
+            return match ? match[1].trim() : text;
+        }
+
+        function cleanString(text) {
+            if (!text) return text;
+            text = text.replace(/\[.*?\]/g, '').trim();
+            text = text.replace(/String current \(A\)/i, '').replace(/String/i, '').trim();
+            const match = text.match(/CB\s*\d+\.\d+-\d+/);
+            if (match) return match[0];
+            return text;
+        }
+
+        function showResults(data) {
+            const container = document.getElementById('resultsContent');
+            let html = `<table class="results-table">
+                <thead><tr>`;
+            
+            data.headers.forEach(header => {
+                html += `<th>${header}</th>`;
+            });
+            
+            html += `</tr></thead><tbody>`;
+            
+            data.rows.forEach(row => {
+                html += '<tr>';
+                row.forEach(cell => {
+                    html += `<td>${cell}</td>`;
+                });
+                html += '</tr>';
+            });
+            
+            html += '</tbody></table>';
+            html += `<p style="margin-top: 15px; text-align: center;">Total de fallas: ${data.rows.length}</p>`;
+            
+            container.innerHTML = html;
+            document.getElementById('resultsContainer').classList.add('show');
+        }
+
+        function hideResults() {
+            document.getElementById('resultsContainer').classList.remove('show');
+        }
+
+        function downloadResults() {
+            if (!processedData || !processedData.rows) return;
+
+            const wb = XLSX.utils.book_new();
+            const wsData = [processedData.headers, ...processedData.rows];
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+            
+            XLSX.utils.book_append_sheet(wb, ws, "Resultados");
+            
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+            const filename = `REPORTE_FALLAS_${currentMode}_${timestamp}.xlsx`;
+            
+            XLSX.writeFile(wb, filename);
+        }
+
+        function showProgress() {
+            document.getElementById('progressContainer').classList.add('show');
+        }
+
+        function hideProgress() {
+            document.getElementById('progressContainer').classList.remove('show');
+        }
+
+        function updateProgress(percent, text) {
+            document.getElementById('progressFill').style.width = percent + '%';
+            if (text) {
+                document.getElementById('progressText').textContent = text;
+            }
+        }
+
+        function updateStatus(text) {
+            document.getElementById('status').textContent = text;
+        }
+
+        function showModal(title, message) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            document.getElementById('modal').style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('modal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        };
+    </script>
+</body>
+</html>
