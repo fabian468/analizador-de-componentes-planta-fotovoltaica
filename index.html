@@ -265,16 +265,18 @@
                 showModal('Seleccionar Archivos', 'Primero selecciona el archivo histórico');
                 const input = document.getElementById('fileInputSingle');
                 input.onchange = (e) => {
+                    console.log(input);
                     historicFile = e.target.files[0];
                     if (historicFile) {
                         showModal('Archivo Histórico Cargado', 'Ahora selecciona el archivo nuevo');
-                        input.onchange = (e) => {
+                        const input2 = document.getElementById('fileInputSingle');
+                        input2.onchange = (e) => {
                             const newFile = e.target.files[0];
                             if (newFile) {
                                 processComparison(historicFile, newFile, mode);
                             }
                         };
-                        input.click();
+                        input2.click();
                     }
                 };
                 input.click();
